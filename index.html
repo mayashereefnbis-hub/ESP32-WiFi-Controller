@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 Team Controller</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#eef2f8; padding:16px; }
+    main { max-width:540px; margin:auto; }
+    section { background:white; padding:18px; margin-bottom:15px; border-radius:12px; }
+    h1 { font-size:26px; } h2 { font-size:19px; }
+    strong { font-size:28px; } button { padding:13px 20px; margin:4px; font-size:16px; border:0; border-radius:8px; }
+    .on { background:#188657; color:white; } .off { background:#cf3737; color:white; }
+    table { width:100%; font-size:12px; border-collapse:collapse; }
+    td,th { text-align:left; padding:8px 3px; border-bottom:1px solid #ddd; }
+    #message { color:#555; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>ESP32 Controller</h1>
+  <section>
+    <h2>LED</h2>
+    <p>Current state: <strong id="led">...</strong></p>
+    <button class="on" onclick="setLed('on')">Power ON</button>
+    <button class="off" onclick="setLed('off')">Power OFF</button>
+    <p id="message"></p>
+  </section>
+  <section>
+    <h2>Touch counter</h2>
+    <p>Touches since start: <strong id="touches">...</strong></p>
+    <small>Touch the wire connected to GPIO 4.</small>
+  </section>
+  <section>
+    <h2>Connected devices</h2>
+    <table><thead><tr><th>MAC</th><th>IP</th><th>Allowed?</th></tr></thead>
+      <tbody id="clients"></tbody></table>
+  </section>
+  <section>
+    <h2>Latency measurement</h2>
+    <button onclick="measure()">Measure 10 requests</button>
+    <p id="latency">Measure once near and once far away.</p>
+  </section>
+</main>
+<script>
+  // Fetch JSON data from our ESP32's HTTP API.
+  async function getJson(url, options) {
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
+  }
+
+  // Both phones call this every 500ms, so they show the same state.
+  async function updateStatus() {
+    try {
+      const data = await getJson('/api/status');
+      document.getElementById('led').textContent = data.led.toUpperCase();
+      document.getElementById('touches').textContent = data.touches;
+    } catch (error) {
+      document.getElementById('message').textContent = 'Connection lost: ' + error.message;
+    }
+  }
+
+  // POST sends a JSON message such as {"state":"on"}.
+  async function setLed(state) {
+    try {
+      await getJson('/api/led', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({state:state})
+      });
+      document.getElementById('message').textContent = 'LED switched ' + state;
+      updateStatus();
+    } catch (error) {
+      document.getElementById('message').textContent = error.message;
+    }
+  }
+
+  // Show MAC, IP and access permission for connected Wi-Fi devices.
+  async function updateClients() {
+    try {
+      const devices = await getJson('/api/clients');
+      const tbody = document.getElementById('clients');
+      tbody.textContent = '';
+      for (const device of devices) {
+        const row = document.createElement('tr');
+        for (const text of [device.mac, device.ip || 'Waiting', device.allowed ? 'Yes' : 'No']) {
+          const cell = document.createElement('td');
+          cell.textContent = text;
+          row.appendChild(cell);
+        }
+        tbody.appendChild(row);
+      }
+    } catch (error) { /* Network may temporarily be unavailable. */ }
+  }
+
+  // Record 10 round-trip times in milliseconds for the report.
+  async function measure() {
+    try {
+      let total = 0;
+      const times = [];
+      for (let i=0; i<10; i++) {
+        const start = performance.now();
+        await getJson('/api/status');
+        const ms = performance.now() - start;
+        total += ms;
+        times.push(ms.toFixed(1));
+      }
+      document.getElementById('latency').textContent =
+        'Average: ' + (total/10).toFixed(2) + ' ms. Samples: ' + times.join(', ');
+    } catch (error) {
+      document.getElementById('latency').textContent = error.message;
+    }
+  }
+
+  updateStatus(); updateClients();
+  setInterval(updateStatus, 500);
+  setInterval(updateClients, 3000);
+</script>
+</body>
+</html>
