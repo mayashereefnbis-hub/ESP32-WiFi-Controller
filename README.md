@@ -1,92 +1,73 @@
 # ESP32 Wi-Fi Controller
 
-Course: CSEN B403 – Introduction to Communication Networks  
-**Team number: [add team number]  
-Team members: [add names]
+Course: CSEN B403 - Introduction to Communication Networks  
+Team number: [our team number]  
+Team members: [names]
 
-About the project
+## Project idea
 
-In this project, we use an ESP32 board to make a small Wi-Fi network. Our phones connect to the ESP32 and open a webpage where we can turn its LED on or off. The page also shows how many times the touch wire has been touched and which devices are connected.
+For this project, we made a small Wi-Fi network using an ESP32. We can connect our phones to it and open a webpage to turn the LED on and off. We can also see how many times the touch wire has been touched and which devices are connected.
 
-The ESP32 works as both the Wi-Fi access point and the web server, so we don't need an internet connection.
+The ESP32 works as both the Wi-Fi access point and the server, so we don't need an internet connection.
 
-How it works
+## How it works
 
-- **Wi-Fi and IP:** The ESP32 creates a password-protected Wi-Fi network called `CN-TeamNN`, where NN is our team number. It gives connected devices IP addresses using DHCP. The ESP32's address is `192.168.4.1`.
-- **TCP:** We made a server using MicroPython's `socket` module on port 80. We use `select.poll()` so the server can handle requests from different devices without stopping when one device disconnects.
-- **HTTP:** The ESP32 sends our `index.html` page to the phone. The buttons use HTTP requests to control the LED, and the page reads JSON data from the ESP32 to show the current values.
-- **LED and touch:** We control the board's LED using GPIO 2. A wire on GPIO 4 is used as the touch input. The ESP32 checks the touch pin about every 100 ms and increases the counter once for each touch. The webpage checks for updates every 500 ms.
-- **Access control:** We keep a list of allowed MAC addresses in the Python code. The ESP32 checks the MAC address linked to each client's IP address. If the device is not registered, it receives a `403 Forbidden` response instead of the dashboard or API data.
+The ESP32 creates a Wi-Fi network called CN-TeamNN, where NN is our team number. We used WPA2 with a password to protect the network. DHCP gives each connected device an IP address. The ESP32's address is 192.168.4.1.
 
- Project files
+We used Python sockets to make a TCP server on port 80. The server receives requests from the phones and laptop. We used select.poll() so it can deal with more than one device and continue working if a device disconnects.
 
-- `main.py` — Wi-Fi setup, TCP server, LED, touch counter, HTTP requests and MAC checking.
-- `index.html` — The webpage with ON/OFF buttons, touch count, connected devices and latency test.
-- `README.md` — Setup steps and explanation of our design.
+The webpage is made using HTML, CSS and JavaScript. It sends HTTP requests to the ESP32 and receives JSON responses. The ON and OFF buttons control the LED on GPIO 2. A wire connected to GPIO 4 is used to count touches. The ESP32 checks the wire about every 100 ms, and the webpage checks for updates about every 500 ms.
 
-How to run it
+We also added a list of allowed MAC addresses. When a device opens the page, the ESP32 looks up its MAC address using the connected device's IP address. If it is not on the list, the server sends a 403 Forbidden response.
 
-1. Connect the ESP32 to a laptop using a USB data cable.
-2. Open **Thonny** and select **MicroPython (ESP32)** and the correct COM port. Install the MicroPython firmware required by the assignment (version 1.29.0 or newer) if needed.
-3. Open `main.py` and edit `TEAM_NUMBER`, `WIFI_PASSWORD` and `ALLOWED_MACS`. Add the actual Wi-Fi MAC addresses of our phones and the laptop. The password must be at least 8 characters.
-4. Save `main.py` and `index.html` **to the MicroPython device** using Thonny.
-5. Restart the ESP32. Connect the phones and laptop to its `CN-TeamNN` Wi-Fi network.
-6. On an allowed phone, open **http://192.168.4.1/** and try the LED buttons and touch wire.
+## Files
 
-If a phone uses a changing private Wi-Fi address, we need to use the MAC address shown for this particular Wi-Fi network.
+- main.py: Wi-Fi setup, server, LED, touch counter and MAC address checking.
+- index.html: The webpage that shows the buttons, touch count and connected devices.
+- README.md: Information about the project and how to run it.
 
- HTTP requests
+## How to run the project
 
-| Request | What it does |
-| --- | --- |
-| `GET /api/status` | Returns the LED state and number of touches. |
-| `POST /api/led` with `{"state":"on"}` or `{"state":"off"}` | Turns the LED on or off. |
-| `GET /api/clients` | Lists connected devices, their MAC and IP addresses, and whether they are allowed. |
+1. Connect the ESP32 to the laptop with a USB data cable.
+2. Open Thonny and select the MicroPython (ESP32) interpreter and the correct port. Use MicroPython 1.29.0 or newer.
+3. In main.py, change TEAM_NUMBER, WIFI_PASSWORD and ALLOWED_MACS to our team's values.
+4. Upload main.py and index.html to the ESP32 using Thonny.
+5. Restart the board and connect the phones and laptop to its Wi-Fi network.
+6. On an allowed device, open http://192.168.4.1 in a browser.
+7. Test both LED buttons, touch the wire and check that the counter changes.
 
-A successful request returns **200**. Invalid JSON or an invalid LED state returns **400**. An unregistered device gets **403**. An unknown page or method gets **404**.
+## HTTP requests
 
-To add the TA's phone during the demo, we can first let it join the Wi-Fi and read its MAC address from the 403 page. Then we stop the program in Thonny with Ctrl+C and run:
+- GET /api/status: Shows the LED state and the number of touches.
+- POST /api/led: Turns the LED on or off using a JSON state value.
+- GET /api/clients: Shows connected devices with their MAC addresses, IP addresses and whether they are allowed.
 
-```python
-register_mac("AA:BB:CC:DD:EE:FF")  # replace with the TA phone's MAC
-serve()
-```
+The server sends 200 if a request works, 400 for invalid JSON or an invalid LED state, 403 if a device is not allowed, and 404 for an unknown path or method.
 
-This also saves the new MAC address on the board.
+During the demo, we can register the TA's phone by connecting it to the Wi-Fi, checking the MAC address on the 403 page, and using the register_mac() function in Thonny. Then we can restart the server.
 
- Limitations of MAC checking
+## Limitations of MAC address checking
 
-MAC addresses help us decide which devices can access the page, but this is not perfect security:
+MAC addresses are useful for this project, but they are not a perfect way to secure a network:
 
-1. Someone can copy or **spoof** an allowed MAC address.
-2. Phones sometimes use **private/random MAC addresses**, so their address may change.
-3. A MAC address is **not a secret password**. Also, a person who knows the Wi-Fi password can join the network even if our server blocks access to the page.
+1. A MAC address can be copied or changed by another device.
+2. Some phones use private Wi-Fi addresses, so their MAC address might change.
+3. Knowing the Wi-Fi password still lets someone join the Wi-Fi network, even if the server blocks them from using the webpage.
 
-Performance measurements
+## Performance testing
 
-We need to test the real ESP32 before filling in these results. We will take **10 measurements** for each case and calculate the average.
+We need to take 10 measurements for each test and calculate the average.
 
-| Test | Average result |
-| --- | --- |
-| `GET /api/status` latency at 1 metre | [add result] ms |
-| `GET /api/status` latency at the far end of the room | [add result] ms |
-| Touch-to-screen delay (from video) | [add result] ms |
+- Average time for GET /api/status at 1 metre: [   ] ms
+- Average time for GET /api/status at the far end of the room: [   ] ms
+- Average time from touching the wire until the number changes on a phone: [   ] ms
 
-For the latency test, we can use the **Measure 10 requests** button on the webpage. For the touch delay, we will record the wire and the phone screen in the same video and measure how long it takes for the number to change. We will compare that delay with the 100 ms touch checking and 500 ms webpage updates.
+For the first two tests, we compare the response time at the two distances. For the touch test, we record the wire and the phone screen together and measure the delay from the video. We compare it with the 100 ms touch checking interval and the 500 ms webpage update interval.
 
-**What we noticed during testing:** [write a short comparison after testing]
+What we noticed from our results: [fill this in after testing]
 
+## Team contributions
 
-
-- **Member 1:** [name and actual contribution]
-- **Member 2:** [name and actual contribution]
-- **Member 3:** [name and actual contribution]
-
-All team members should understand the code and make their own contributions to the GitHub repository.
-
-## Authoritative references
-
-- Course project PDF supplied by the instructor (Nov 26, 2026).
-- [MicroPython v1.29.0 WLAN documentation](https://docs.micropython.org/en/v1.29.0/library/network.WLAN.html).
-- [MicroPython socket documentation](https://docs.micropython.org/en/v1.29.0/library/socket.html).
-- [MicroPython select documentation](https://docs.micropython.org/en/v1.29.0/library/select.html).
+- Member 1: [name and what they worked on]
+- Member 2: [name and what they worked on]
+- Member 3: [name and what they worked on]
