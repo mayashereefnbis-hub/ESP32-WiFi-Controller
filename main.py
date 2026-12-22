@@ -1,6 +1,3 @@
-"""CSEN B403 ESP32 Wi-Fi project (MicroPython 1.29.0+, original ESP32).
-Only one Python file and one HTML file are uploaded to the board.
-"""
 
 import socket
 import select
@@ -8,14 +5,14 @@ import time
 import json
 import gc
 
-# STEP 1: Change these three settings for your team.
-TEAM_NUMBER = "01"                         # Example: team 7 -> "07"
-WIFI_PASSWORD = "ChangeMe123!"              # 8-63 characters
-ALLOWED_MACS = [                            # Add the Wi-Fi MACs of your devices
-    # "AA:BB:CC:DD:EE:FF",
+
+TEAM_NUMBER = "01"                         
+WIFI_PASSWORD = "ChangeMe123!"             
+ALLOWED_MACS = [                            
+   
 ]
 
-# STEP 2: These variables hold the state shared by ALL clients.
+
 allowed = set(mac.upper() for mac in ALLOWED_MACS)
 led_state = "off"
 touches = 0
@@ -30,7 +27,7 @@ touch_pad = None
 
 
 def register_mac(mac):
-    """Use in the USB REPL after Ctrl+C to register the TA's phone."""
+  
     mac = mac.strip().upper().replace("-", ":")
     parts = mac.split(":")
     if len(parts) != 6 or any(len(p) != 2 or
@@ -45,7 +42,7 @@ def register_mac(mac):
 
 
 def read_saved_macs():
-    # Previously registered phones stay registered after a restart.
+   
     try:
         with open("allowed_macs.txt") as f:
             for line in f:
@@ -57,7 +54,7 @@ def read_saved_macs():
 
 
 def mac_text(raw):
-    # Example: b'\x11\x22...' becomes '11:22:33:44:55:66'.
+  
     if not isinstance(raw, (bytes, bytearray)) or len(raw) != 6:
         return None
     return ":".join("%02X" % x for x in raw)
@@ -68,7 +65,7 @@ def connected_clients():
     result = []
     for station in ap.status("stations"):
         mac = mac_text(station[0])
-        # IMPORTANT: MicroPython 1.29.0+ on the original ESP32 is needed.
+        
         ip = station[1] if len(station) > 1 and isinstance(station[1], str) else None
         if mac:
             result.append({"mac": mac, "ip": ip, "allowed": mac in allowed})
@@ -76,11 +73,11 @@ def connected_clients():
 
 
 def find_mac(ip):
-    # Never trust a MAC supplied by the browser: look it up from the ESP32.
+    
     for device in connected_clients():
         if device["ip"] == ip:
             return device["mac"]
-    return None                              # Unknown clients are DENIED.
+    return None                             
 
 
 def check_touch():
@@ -105,7 +102,7 @@ def check_touch():
         else:
             released = 0
     elif change < baseline * 0.15:
-        # Slowly adapt to temperature/humidity changes when not touched.
+       
         baseline = (99 * baseline + reading) // 100
 
 
@@ -126,7 +123,7 @@ def handle_request(method, path, body, mac):
     """Check permission first, then choose which URL was requested."""
     global led_state
 
-    if mac not in allowed:                   # Also denies mac=None
+    if mac not in allowed:                   
         own_mac = mac or "UNKNOWN"
         if path.startswith("/api/"):
             return 403, json.dumps({"error": "Forbidden", "mac": own_mac}), "application/json"
@@ -149,7 +146,7 @@ def handle_request(method, path, body, mac):
         if state not in ("on", "off"):
             return 400, '{"error":"Invalid JSON or state"}', "application/json"
         led_state = state
-        led.value(1 if state == "on" else 0)   # GPIO 2: original ESP32, active-high LED
+        led.value(1 if state == "on" else 0)   
         return 200, json.dumps({"led": led_state}), "application/json"
     return 404, '{"error":"Not found"}', "application/json"
 
@@ -203,7 +200,7 @@ def serve():
     server.setblocking(False)
     poller = select.poll()
     poller.register(server, select.POLLIN)
-    clients = {}                              # socket -> request/response data
+    clients = {}                              
     print("Open http://192.168.4.1 on an allowed device")
     print("For TA registration: Ctrl+C, register_mac('AA:BB:CC:DD:EE:FF'), serve()")
 
@@ -246,7 +243,7 @@ def serve():
                     try:
                         piece = client.recv(1024)
                         if not piece:
-                            close_client(client)     # Client disconnected early.
+                            close_client(client)     
                             continue
                         info["data"] += piece
                         info["last"] = time.ticks_ms()
@@ -265,7 +262,7 @@ def serve():
                         info["out"] = make_response(code, result, kind)
                         poller.modify(client, select.POLLOUT)
                     except OSError:
-                        close_client(client)         # Error on ONE client, not server.
+                        close_client(client)         
                 elif event & select.POLLOUT:
                     try:
                         sent = client.send(info["out"][:1024])
@@ -276,7 +273,7 @@ def serve():
                             if not info["out"]:
                                 close_client(client)
                     except OSError as error:
-                        # EAGAIN = 11: nonblocking socket needs another turn.
+                       
                         if error.args and error.args[0] == 11:
                             continue
                         close_client(client)
@@ -285,7 +282,7 @@ def serve():
             now = time.ticks_ms()
             for client, info in list(clients.items()):
                 if time.ticks_diff(now, info["last"]) > 3000:
-                    close_client(client)             # Incomplete requests time out.
+                    close_client(client)            
             if time.ticks_diff(now, last_gc) > 10000:
                 gc.collect()
                 last_gc = now
@@ -305,9 +302,9 @@ def start():
     if len(WIFI_PASSWORD) < 8:
         raise ValueError("Wi-Fi password must have at least 8 characters")
     read_saved_macs()
-    led = Pin(2, Pin.OUT)                      # Built-in LED
+    led = Pin(2, Pin.OUT)                   
     led.value(0)
-    touch_pad = TouchPad(Pin(4))               # Attach jumper wire to GPIO 4
+    touch_pad = TouchPad(Pin(4))               
     print("Do not touch the wire: calibrating...")
     readings = []
     for _ in range(15):
@@ -335,3 +332,4 @@ def start():
 
 if __name__ == "__main__":
     start()
+
