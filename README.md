@@ -1,8 +1,10 @@
 # ESP32 Wi-Fi Controller
 
 Course: CSEN B403 - Introduction to Communication Networks  
-Team number: [our team number]  
-Team members: [names]
+Team number: [33]  
+Team members: [Maya Shereef 22002155
+Layan Mohamed 22002241
+Mohamed Hany 22002109]
 
 ## Project idea
 
