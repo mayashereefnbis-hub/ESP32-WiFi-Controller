@@ -5,11 +5,9 @@ import json
 import gc
 
 
-TEAM_NUMBER = "01"                         
-WIFI_PASSWORD = "ChangeMe123!"             
-ALLOWED_MACS = [                            
-   
-]
+TEAM_NUMBER = "01"
+WIFI_PASSWORD = "ChangeMe123!"
+ALLOWED_MACS = []
 
 
 allowed = set(mac.upper() for mac in ALLOWED_MACS)
@@ -26,7 +24,6 @@ touch_pad = None
 
 
 def register_mac(mac):
-  
     mac = mac.strip().upper().replace("-", ":")
     parts = mac.split(":")
     if len(parts) != 6 or any(len(p) != 2 or
@@ -41,7 +38,6 @@ def register_mac(mac):
 
 
 def read_saved_macs():
-   
     try:
         with open("allowed_macs.txt") as f:
             for line in f:
@@ -53,18 +49,16 @@ def read_saved_macs():
 
 
 def mac_text(raw):
-  
     if not isinstance(raw, (bytes, bytearray)) or len(raw) != 6:
         return None
     return ":".join("%02X" % x for x in raw)
 
 
 def connected_clients():
-    """Get verified MAC/IP pairs reported by the ESP32 Wi-Fi driver."""
     result = []
     for station in ap.status("stations"):
         mac = mac_text(station[0])
-        
+
         ip = station[1] if len(station) > 1 and isinstance(station[1], str) else None
         if mac:
             result.append({"mac": mac, "ip": ip, "allowed": mac in allowed})
@@ -72,15 +66,13 @@ def connected_clients():
 
 
 def find_mac(ip):
-    
     for device in connected_clients():
         if device["ip"] == ip:
             return device["mac"]
-    return None                             
+    return None
 
 
 def check_touch():
-    """Read GPIO 4 every 100ms; count once per finger press, not every sample."""
     global touches, finger_down, released, last_touch_check, baseline
     now = time.ticks_ms()
     if time.ticks_diff(now, last_touch_check) < 100:
@@ -101,12 +93,11 @@ def check_touch():
         else:
             released = 0
     elif change < baseline * 0.15:
-       
+
         baseline = (99 * baseline + reading) // 100
 
 
 def make_response(code, body, content_type="application/json"):
-    """Build an HTTP response with the required status code."""
     reasons = {200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found"}
     if isinstance(body, str):
         body = body.encode("utf-8")
@@ -119,10 +110,9 @@ def make_response(code, body, content_type="application/json"):
 
 
 def handle_request(method, path, body, mac):
-    """Check permission first, then choose which URL was requested."""
     global led_state
 
-    if mac not in allowed:                   
+    if mac not in allowed:
         own_mac = mac or "UNKNOWN"
         if path.startswith("/api/"):
             return 403, json.dumps({"error": "Forbidden", "mac": own_mac}), "application/json"
@@ -145,20 +135,19 @@ def handle_request(method, path, body, mac):
         if state not in ("on", "off"):
             return 400, '{"error":"Invalid JSON or state"}', "application/json"
         led_state = state
-        led.value(1 if state == "on" else 0)   
+        led.value(1 if state == "on" else 0)
         return 200, json.dumps({"led": led_state}), "application/json"
     return 404, '{"error":"Not found"}', "application/json"
 
 
 def parse_request(buffer):
-    """Return None until full request arrives, otherwise (method, path, body).
-    Return ('BAD', '/', b'') for an invalid HTTP request.
-    """
+
+
     if len(buffer) > 4096:
         return "BAD", "/", b""
     end = buffer.find(b"\r\n\r\n")
     if end == -1:
-        return None                            # Wait for the rest of the headers.
+        return None
     try:
         lines = buffer[:end].decode("utf-8").split("\r\n")
         first = lines[0].split()
@@ -184,14 +173,13 @@ def parse_request(buffer):
             return "BAD", path, b""
         start = end + 4
         if len(buffer) < start + body_size:
-            return None                        # Wait for the rest of the JSON body.
+            return None
         return method, path, buffer[start:start + body_size]
     except (ValueError, UnicodeError):
         return "BAD", "/", b""
 
 
 def serve():
-    """One short event loop serves many clients without threads or classes."""
     server = socket.socket()
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind(("0.0.0.0", 80))
@@ -199,7 +187,7 @@ def serve():
     server.setblocking(False)
     poller = select.poll()
     poller.register(server, select.POLLIN)
-    clients = {}                              
+    clients = {}
     print("Open http://192.168.4.1 on an allowed device")
     print("For TA registration: Ctrl+C, register_mac('AA:BB:CC:DD:EE:FF'), serve()")
 
@@ -242,7 +230,7 @@ def serve():
                     try:
                         piece = client.recv(1024)
                         if not piece:
-                            close_client(client)     
+                            close_client(client)
                             continue
                         info["data"] += piece
                         info["last"] = time.ticks_ms()
@@ -261,7 +249,7 @@ def serve():
                         info["out"] = make_response(code, result, kind)
                         poller.modify(client, select.POLLOUT)
                     except OSError:
-                        close_client(client)         
+                        close_client(client)
                 elif event & select.POLLOUT:
                     try:
                         sent = client.send(info["out"][:1024])
@@ -272,7 +260,7 @@ def serve():
                             if not info["out"]:
                                 close_client(client)
                     except OSError as error:
-                       
+
                         if error.args and error.args[0] == 11:
                             continue
                         close_client(client)
@@ -281,7 +269,7 @@ def serve():
             now = time.ticks_ms()
             for client, info in list(clients.items()):
                 if time.ticks_diff(now, info["last"]) > 3000:
-                    close_client(client)            
+                    close_client(client)
             if time.ticks_diff(now, last_gc) > 10000:
                 gc.collect()
                 last_gc = now
@@ -293,7 +281,6 @@ def serve():
 
 
 def start():
-    """Prepare hardware and Wi-Fi, then start the server."""
     global ap, led, touch_pad, baseline, page, last_touch_check
     import network
     from machine import Pin, TouchPad
@@ -301,9 +288,9 @@ def start():
     if len(WIFI_PASSWORD) < 8:
         raise ValueError("Wi-Fi password must have at least 8 characters")
     read_saved_macs()
-    led = Pin(2, Pin.OUT)                   
+    led = Pin(2, Pin.OUT)
     led.value(0)
-    touch_pad = TouchPad(Pin(4))               
+    touch_pad = TouchPad(Pin(4))
     print("Do not touch the wire: calibrating...")
     readings = []
     for _ in range(15):
