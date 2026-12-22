@@ -66,8 +66,4 @@ For the first two tests, we compare the response time at the two distances. For 
 
 What we noticed from our results: [fill this in after testing]
 
-## Team contributions
 
-- Member 1: [name and what they worked on]
-- Member 2: [name and what they worked on]
-- Member 3: [name and what they worked on]
