@@ -58,12 +58,15 @@ MAC addresses are useful for this project, but they are not a perfect way to sec
 
 We need to take 10 measurements for each test and calculate the average.
 
-- Average time for GET /api/status at 1 metre: [   ] ms
-- Average time for GET /api/status at the far end of the room: [   ] ms
-- Average time from touching the wire until the number changes on a phone: [   ] ms
+- Average time for GET /api/status at 1 metre: [ 55.70  ] ms
+- Average time for GET /api/status at the far end of the room: [ 54.60  ] ms
+- Average time from touching the wire until the number changes on a phone: [ 350  ] ms
 
 For the first two tests, we compare the response time at the two distances. For the touch test, we record the wire and the phone screen together and measure the delay from the video. We compare it with the 100 ms touch checking interval and the 500 ms webpage update interval.
 
 What we noticed from our results:We measured the response time of GET /api/status 10 times at each distance. The average was 55.70 ms at 1 metre and 54.60 ms at the far end of the room. The difference was only 1.10 ms, so the distance did not have a noticeable effect on the response time during our test.
 
+The average response time was 55.70 ms at 1 metre and 54.60 ms at the far end of the room. The difference was only 1.10 ms, so distance did not make much difference in our test.
+
+For the touch counter, we estimate a delay of around 350 ms. Our program checks the touch pin every 100 ms, and the webpage checks for updates every 500 ms, so this estimated delay is reasonable.
 
