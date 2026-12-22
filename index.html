@@ -3,22 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESP32 Team Controller</title>
+  <title>ESP32 Controller</title>
   <style>
-    body { font-family: Arial, sans-serif; background:#eef2f8; padding:16px; }
-    main { max-width:540px; margin:auto; }
-    section { background:white; padding:18px; margin-bottom:15px; border-radius:12px; }
-    h1 { font-size:26px; } h2 { font-size:19px; }
-    strong { font-size:28px; } button { padding:13px 20px; margin:4px; font-size:16px; border:0; border-radius:8px; }
-    .on { background:#188657; color:white; } .off { background:#cf3737; color:white; }
-    table { width:100%; font-size:12px; border-collapse:collapse; }
-    td,th { text-align:left; padding:8px 3px; border-bottom:1px solid #ddd; }
-    #message { color:#555; }
+    body { font-family: Arial, sans-serif; background: #edf2f7; margin: 0; padding: 16px; }
+    main { max-width: 520px; margin: auto; }
+    section { background: white; border-radius: 12px; padding: 18px; margin: 14px 0; }
+    h1 { font-size: 25px; } h2 { font-size: 19px; margin-top: 0; }
+    strong { font-size: 27px; }
+    button { font-size: 16px; padding: 12px 18px; border: 0; border-radius: 8px; margin: 4px; cursor: pointer; }
+    .on { background: #16834f; color: white; }
+    .off { background: #c43434; color: white; }
+    table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    td, th { text-align: left; border-bottom: 1px solid #ddd; padding: 8px 3px; }
+    #message { color: #333; font-size: 14px; }
+    .scroll { overflow-x: auto; }
   </style>
 </head>
 <body>
 <main>
-  <h1>ESP32 Controller</h1>
+  <h1>ESP32 Wi-Fi Controller</h1>
   <section>
     <h2>LED</h2>
     <p>Current state: <strong id="led">...</strong></p>
@@ -29,92 +32,119 @@
   <section>
     <h2>Touch counter</h2>
     <p>Touches since start: <strong id="touches">...</strong></p>
-    <small>Touch the wire connected to GPIO 4.</small>
+    <small>Touch the wire attached to GPIO 4.</small>
   </section>
   <section>
     <h2>Connected devices</h2>
-    <table><thead><tr><th>MAC</th><th>IP</th><th>Allowed?</th></tr></thead>
-      <tbody id="clients"></tbody></table>
+    <div class="scroll"><table>
+      <thead><tr><th>MAC address</th><th>IP address</th><th>Allowed?</th></tr></thead>
+      <tbody id="clients"></tbody>
+    </table></div>
   </section>
   <section>
-    <h2>Latency measurement</h2>
+    <h2>Response time</h2>
     <button onclick="measure()">Measure 10 requests</button>
-    <p id="latency">Measure once near and once far away.</p>
+    <p id="latency">Measure once at 1 metre and again at the far end of the room.</p>
   </section>
 </main>
 <script>
-  // Fetch JSON data from our ESP32's HTTP API.
-  async function getJson(url, options) {
-    const response = await fetch(url, options);
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    return response.json();
+  let checkingStatus = false;
+  let checkingClients = false;
+  let measuring = false;
+
+  // Read JSON from the ESP32. The response is never cached.
+  async function getJson(url, options = {}) {
+    const reply = await fetch(url, {cache: 'no-store', ...options});
+    if (!reply.ok) throw new Error('HTTP ' + reply.status);
+    return reply.json();
   }
 
-  // Both phones call this every 500ms, so they show the same state.
+  // Refresh both phones without starting overlapping requests.
   async function updateStatus() {
+    if (checkingStatus || measuring) return;
+    checkingStatus = true;
     try {
-      const data = await getJson('/api/status');
-      document.getElementById('led').textContent = data.led.toUpperCase();
-      document.getElementById('touches').textContent = data.touches;
+      const status = await getJson('/api/status');
+      document.getElementById('led').textContent = status.led.toUpperCase();
+      document.getElementById('touches').textContent = status.touches;
+      const message = document.getElementById('message');
+      if (message.textContent.startsWith('Connection lost')) message.textContent = '';
     } catch (error) {
       document.getElementById('message').textContent = 'Connection lost: ' + error.message;
+    } finally {
+      checkingStatus = false;
     }
   }
 
-  // POST sends a JSON message such as {"state":"on"}.
   async function setLed(state) {
     try {
       await getJson('/api/led', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({state:state})
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({state: state})
       });
       document.getElementById('message').textContent = 'LED switched ' + state;
       updateStatus();
     } catch (error) {
-      document.getElementById('message').textContent = error.message;
+      document.getElementById('message').textContent = 'Could not change LED: ' + error.message;
     }
   }
 
-  // Show MAC, IP and access permission for connected Wi-Fi devices.
   async function updateClients() {
+    if (checkingClients || measuring) return;
+    checkingClients = true;
     try {
       const devices = await getJson('/api/clients');
       const tbody = document.getElementById('clients');
       tbody.textContent = '';
       for (const device of devices) {
         const row = document.createElement('tr');
-        for (const text of [device.mac, device.ip || 'Waiting', device.allowed ? 'Yes' : 'No']) {
+        for (const value of [device.mac, device.ip || 'Waiting', device.allowed ? 'Yes' : 'No']) {
           const cell = document.createElement('td');
-          cell.textContent = text;
+          cell.textContent = value;
           row.appendChild(cell);
         }
         tbody.appendChild(row);
       }
-    } catch (error) { /* Network may temporarily be unavailable. */ }
-  }
-
-  // Record 10 round-trip times in milliseconds for the report.
-  async function measure() {
-    try {
-      let total = 0;
-      const times = [];
-      for (let i=0; i<10; i++) {
-        const start = performance.now();
-        await getJson('/api/status');
-        const ms = performance.now() - start;
-        total += ms;
-        times.push(ms.toFixed(1));
-      }
-      document.getElementById('latency').textContent =
-        'Average: ' + (total/10).toFixed(2) + ' ms. Samples: ' + times.join(', ');
     } catch (error) {
-      document.getElementById('latency').textContent = error.message;
+      // A temporary disconnect will be shown in the LED section.
+    } finally {
+      checkingClients = false;
     }
   }
 
-  updateStatus(); updateClients();
+  // Take 10 real timing measurements without the automatic updates interfering.
+  async function measure() {
+    if (measuring) return;
+    measuring = true;
+    const output = document.getElementById('latency');
+    output.textContent = 'Measuring...';
+    try {
+      let total = 0;
+      const samples = [];
+      for (let i = 0; i < 10; i++) {
+        const start = performance.now();
+        await getJson('/api/status');
+        const ms = performance.now() - start;
+        samples.push(ms.toFixed(1));
+        total += ms;
+      }
+      output.textContent = 'Average: ' + (total / 10).toFixed(2) +
+        ' ms. Samples: ' + samples.join(', ') + ' ms';
+    } catch (error) {
+      output.textContent = 'Measurement failed: ' + error.message;
+    } finally {
+      measuring = false;
+      updateStatus();
+    }
+  }
+
+  updateStatus();
+  updateClients();
   setInterval(updateStatus, 500);
   setInterval(updateClients, 3000);
 </script>
 </body>
 </html>
+
+
