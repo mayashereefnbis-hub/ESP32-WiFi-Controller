@@ -7,7 +7,9 @@ import gc
 
 TEAM_NUMBER = "01"
 WIFI_PASSWORD = "ChangeMe123!"
-ALLOWED_MACS = []
+ALLOWED_MACS = [
+    46:85:1A:39:A8:2A
+]
 
 
 allowed = set(mac.upper() for mac in ALLOWED_MACS)
