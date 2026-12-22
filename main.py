@@ -5,10 +5,12 @@ import json
 import gc
 
 
-TEAM_NUMBER = "01"
+TEAM_NUMBER = "33"
 WIFI_PASSWORD = "ChangeMe123!"
 ALLOWED_MACS = [
-    46:85:1A:39:A8:2A
+    "F6:6F:EB:93:83:71",
+    "B2:E0:D6:E5:C1:5F" ,
+    "7C:FA:80:EE:64:DC"
 ]
 
 
